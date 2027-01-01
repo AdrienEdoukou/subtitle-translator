@@ -174,6 +174,76 @@ class Attacks(unittest.TestCase):
             self.assertFalse(result.is_symlink())
 
 
+class SecondAttack(unittest.TestCase):
+    """Found by Codex in the repaired version, the same night."""
+
+    def test_a_timing_without_milliseconds_and_an_empty_line_lose_nothing(self):
+        source = srt("One.", "Two.", "Three.").replace("00:00:08,000", "00:00:08").replace("Two.", "Two,\n\nand a half.")
+        self.assertEqual(words(source), [["One."], ["Two,", "and a half."], ["Three."]])
+        self.assertEqual([t for t, _ in st.parse(st.translate_local(source, upper))], [t for t, _ in st.parse(source)])
+        for broken in ("00:00:8,0", "0:8"):
+            with self.assertRaises(ValueError):
+                st.parse(srt("One.", "Two.").replace("00:00:08,000", broken))
+
+    def test_lines_told_apart_by_a_sign_or_by_their_end(self):
+        long = "one two three four five six seven eight nine ten eleven twelve "
+        for first, second in (("-5.", "5."), ("No!", "No?"), (long + "north.", long + "south.")):
+            lines = [first, second, "Something else."]
+            swapped = [("0", second, "b"), ("1", first, "a"), ("2", "Something else", "c")]
+            right = [("0", first, "a"), ("1", second, "b"), ("2", "Something else", "c")]
+            prompts = []
+
+            def ask(prompt, count):
+                prompts.append(prompt)
+                asked = re.findall(r"(?m)^(\d+)\|", prompt)
+                return sent(row for row in (swapped if len(prompts) == 1 else right) if row[0] in asked)
+            done, lost = st.translate_checked(srt(*lines), ask)
+            self.assertEqual((lost, words(done)), (0, [["a"], ["b"], ["c"]]))
+            self.assertIn("copy the whole line, because another one starts the same way: 0, 1.", prompts[0])
+
+    def test_lines_merged_again_when_asked_again(self):
+        source, calls = srt(*["No!"] * 120), []
+
+        def ask(prompt, count):
+            rows = good(prompt, count)
+            calls.append(len(rows))
+            at = next((i for i, row in enumerate(rows) if row[0] == "7"), None)
+            if at is not None and len(rows) > at + 1:  # merges 7 and 8 whenever it gets both
+                rows[at:at + 2] = [("7", "No!", "Non ! Non !")]
+            return sent(rows)
+        done, lost = st.translate_checked(source, ask)
+        self.assertEqual((lost, words(done)), (0, [["fr No!"]] * 120))
+        self.assertEqual(calls, [120, 1, 1])
+
+    def test_is_it_and_i_said_do_not_start_alike(self):
+        self.assertTrue(st.belongs("- Is", "- Is it still running?", ["- Is it still running?", "- I said please."]))
+        self.assertFalse(st.belongs("- It", "- It never stopped.", ["- It never stopped.", "It isn't the same page."]))
+
+    def test_dashes_and_bars_in_a_line(self):
+        done, lost = st.translate_checked(srt("- Yes, I know.\n- No.", "Director | Jane Doe", "Yes, you do."), lambda p, n: sent(good(p, n)))
+        self.assertEqual(lost, 0)
+        self.assertEqual(words(done)[1], ["fr Director | Jane Doe"])
+        example = Path(__file__).resolve().parents[1] / "examples" / "night-shift.en.srt"
+        self.assertEqual(st.translate_checked(example.read_text(), lambda p, n: sent(good(p, n)))[1], 0)
+
+    def test_a_translation_shorter_than_its_subtitles(self):
+        done = st.translate_local(srt("Thank", "you."), lambda texts: ["Merci."])
+        self.assertEqual(words(done), [["Merci."], ["Merci."]])
+
+    def test_words_spoken_over_a_song(self):
+        done = st.translate_local(srt("#1 on the list.", "♪ La la ♪\n- Stop singing!", "♪ Happy birthday\nto you ♪", "# La la #"), upper)
+        self.assertEqual(words(done), [["#1 ON THE LIST."], ["♪ La la ♪", "- STOP SINGING!"], ["♪ Happy birthday", "to you ♪"], ["# La la #"]])
+
+    def test_offline_never_calls_the_ai(self):
+        with tempfile.TemporaryDirectory() as box:
+            source, result = Path(box, "a.srt"), Path(box, "b.srt")
+            source.write_text(srt("Hello there."))
+            with mock.patch.object(st, "ask_claude") as ask, mock.patch.object(st, "local_engine", return_value=upper), mock.patch("builtins.print"):
+                self.assertEqual(st.main([str(source), str(result), "--local", box, "--offline"]), 0)
+            ask.assert_not_called()
+            self.assertEqual(words(result.read_text()), [["HELLO THERE."]])
+
+
 class Command(unittest.TestCase):
     def test_the_ai_has_no_tool_and_no_project(self):
         with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=b"0|a|b")) as run:

@@ -6,7 +6,7 @@ Translate a subtitle file with an AI, without lines ending up in the wrong place
 
 AI translation can fail quietly. The sentences are perfect, but one line was skipped and everything after it moved up by one. On screen, people answer questions nobody asked. Counting lines doesn't catch it.
 
-So every answer has to copy back the first words of its original line. If they don't match, the translation is refused and asked again. Two words are usually enough. When lines start alike, such as "I want tea" and "I want coffee", it asks for more.
+So every answer has to copy back the first words of its original line. If they don't match, the translation is refused and asked again. Two words are usually enough. When lines start alike, such as "I want tea" and "I want coffee", it asks for more. "No!" and "No?" have to be copied whole.
 
 ## Try it
 
@@ -33,24 +33,26 @@ The last line is a trap. It was translated like any other, because here the AI h
 | Problem | What happens |
 |---|---|
 | Lines skipped, or moved by one | Refused, and asked again |
-| Two lines merged into one | The gap is noticed, and both are asked again |
+| Two lines merged into one | The gap is noticed, and both are asked again, alone if needed |
 | Invented lines, or chatter around the answer | Ignored |
 | Half an answer | Only the missing half is asked again |
 | A sentence spread over two subtitles | Translated whole, then divided again in proportion |
 | Two people speaking, names in capitals, italics | Kept |
-| Songs | Left in the original language |
+| Songs | Left in the original language, but not what people say over them |
 | The AI is unavailable, or the limit is reached | A small offline model takes over, if you set one up |
 | More than 5% of the lines never match | Nothing is written |
 | A file it can't read completely | Nothing is written, and it says so |
 | The timing would change, for any reason | Nothing is written |
 
-Each row above is covered by the [tests](tests/test_translator.py). Seven of them come from an attack: before publication, Codex got a copy and orders to fool it, and did, seven times.
+Each row above is covered by the [tests](tests/test_translator.py). Before publication, Codex twice got a copy and orders to fool it. It managed thirteen times, and each of those is now a test.
 
 ## Options
 
 `--title "Night Shift"` helps with names and tone. `--model` chooses the Claude model, `haiku` by default. `--to` accepts any language.
 
-`--local FOLDER` sets the offline backup: an [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) model converted for [CTranslate2](https://github.com/OpenNMT/CTranslate2), with the `ctranslate2` and `sentencepiece` packages. It's rougher, and it only knows the pair of languages it was made for.
+`--local FOLDER` sets the backup: an [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) model converted for [CTranslate2](https://github.com/OpenNMT/CTranslate2), with the `ctranslate2` and `sentencepiece` packages. It's rougher, and it only knows the pair of languages it was made for.
+
+**Your subtitles go to Anthropic,** like anything you write to Claude. With `--local` alone, Claude is still asked first. Add `--offline` to use only the local model: then nothing leaves your computer.
 
 ## Limits
 
