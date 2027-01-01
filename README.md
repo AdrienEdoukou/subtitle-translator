@@ -1,4 +1,4 @@
-<img src="images/cover.webp" alt="Each translated line copies the first two words of its original. Line 8 matches and is kept. Line 9 doesn't, so it is refused and asked again.">
+<img src="images/cover.webp" alt="Each translated line copies the first words of its original. Line 8 matches and is kept. Line 9 doesn't, so it is refused and asked again.">
 
 # Subtitle Translator
 
@@ -6,7 +6,7 @@ Translate a subtitle file with an AI, without lines ending up in the wrong place
 
 AI translation can fail quietly. The sentences are perfect, but one line was skipped and everything after it moved up by one. On screen, people answer questions nobody asked. Counting lines doesn't catch it.
 
-So every answer has to copy back the first two words of its original line. If they don't match, the translation is refused and asked again.
+So every answer has to copy back the first words of its original line. If they don't match, the translation is refused and asked again. Two words are usually enough. When lines start alike, such as "I want tea" and "I want coffee", it asks for more.
 
 ## Try it
 
@@ -41,8 +41,10 @@ The last line is a trap. It was translated like any other, because here the AI h
 | Songs | Left in the original language |
 | The AI is unavailable, or the limit is reached | A small offline model takes over, if you set one up |
 | More than 5% of the lines never match | Nothing is written |
+| A file it can't read completely | Nothing is written, and it says so |
+| The timing would change, for any reason | Nothing is written |
 
-The timing of each subtitle is never changed. Each row above, except the offline takeover of a whole film, is covered by the [tests](tests/test_translator.py).
+Each row above is covered by the [tests](tests/test_translator.py). Seven of them come from an attack: before publication, Codex got a copy and orders to fool it, and did, seven times.
 
 ## Options
 
@@ -52,7 +54,7 @@ The timing of each subtitle is never changed. Each row above, except the offline
 
 ## Limits
 
-- The check proves that a translation belongs to its line. It doesn't prove that it's a good one.
+- The check is strong evidence, not proof: a model could still copy one line and translate another. And it says nothing about whether the translation is good.
 - I use it from English to French. Other languages should work, but I haven't judged the results.
 - The source must use spaces between words, so Japanese or Chinese originals won't work.
 - Translate only subtitles you have the right to use.
